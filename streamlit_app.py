@@ -80,11 +80,52 @@ st.markdown("### 🏨 Hotel Revenue Management System")
 st.markdown("---")
 
 # Generate and Process Data
-if 'data' not in st.session_state:
-    raw_data = generate_mock_data()
-    st.session_state['data'] = calculate_metrics(raw_data)
 
-df = st.session_state['data']
+# Sidebar - Data Input
+st.sidebar.header("Data Input")
+uploaded_file = st.sidebar.file_uploader("Upload your hotel data (CSV)", type=["csv"])
+
+# Template Download Button
+@st.cache_data
+def convert_df(df):
+    return df.to_csv(index=False).encode('utf-8')
+
+template_data = pd.DataFrame(columns=["Date", "Total_Rooms", "Rooms_Sold", "Total_Revenue", "Competitor_Rate"])
+csv = convert_df(template_data)
+
+st.sidebar.download_button(
+    label="Download CSV Template",
+    data=csv,
+    file_name='hotel_data_template.csv',
+    mime='text/csv',
+)
+
+if uploaded_file is not None:
+    try:
+        raw_data = pd.read_csv(uploaded_file)
+        # Required columns validation
+        required_columns = ["Date", "Total_Rooms", "Rooms_Sold", "Total_Revenue", "Competitor_Rate"]
+        if all(col in raw_data.columns for col in required_columns):
+            raw_data['Date'] = pd.to_datetime(raw_data['Date'])
+            df = calculate_metrics(raw_data)
+            st.sidebar.success("✅ Data successfully loaded!")
+        else:
+            st.sidebar.error(f"Missing columns. Required: {', '.join(required_columns)}")
+            if 'data' not in st.session_state:
+                raw_data = generate_mock_data()
+                st.session_state['data'] = calculate_metrics(raw_data)
+            df = st.session_state['data']
+    except Exception as e:
+        st.sidebar.error(f"Error loading data: {e}")
+        if 'data' not in st.session_state:
+            raw_data = generate_mock_data()
+            st.session_state['data'] = calculate_metrics(raw_data)
+        df = st.session_state['data']
+else:
+    if 'data' not in st.session_state:
+        raw_data = generate_mock_data()
+        st.session_state['data'] = calculate_metrics(raw_data)
+    df = st.session_state['data']
 
 # Get the latest day's data for KPIs and Recommendation
 latest_data = df.iloc[-1]
@@ -157,7 +198,8 @@ else:
     st.sidebar.markdown("Demand is stable. Maintain current strategy.")
 
 st.sidebar.markdown("---")
-st.sidebar.info("💡 Tip: Refresh the page to generate new mock data.")
+if uploaded_file is None:
+    st.sidebar.info("💡 Tip: Refresh the page to generate new mock data.")
 
 # BOTTOM ROW: Data Table
 st.subheader("Raw Data View")
